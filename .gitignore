@@ -10,6 +10,9 @@ build/
 .hypothesis/
 tmp/
 uv_sync.log
+.pytest-tmp/
 
-# ²»ÊôÓÚ bb ²Ö¿â£¨ÊôÓÚ D:\projectai\flock£©
+# local-only files (not part of this repo)
 Flock*.md
+.workbuddy/
+fix-github-hosts.bat

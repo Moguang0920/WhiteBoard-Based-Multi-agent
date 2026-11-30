@@ -37,6 +37,9 @@ packages = ["src/bb"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
+# 系统 Temp 目录在本机不可写（pytest-of-<user> 权限被拒），
+# 统一在项目内建临时目录，保证任何机器上行为一致。
+addopts = "--basetemp=.pytest-tmp"
 
 [tool.ruff]
 line-length = 110
