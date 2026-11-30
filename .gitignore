@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.bb/
+*.egg-info/
+dist/
+build/
+.hypothesis/
+tmp/
+uv_sync.log
+
+# ²»ÊôÓÚ bb ²Ö¿â£¨ÊôÓÚ D:\projectai\flock£©
+Flock*.md

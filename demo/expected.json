@@ -1,0 +1,27 @@
+[
+  {
+    "category": "security",
+    "file": "db.py",
+    "keywords": ["sql", "injection", "f-string", "interpolation"]
+  },
+  {
+    "category": "security",
+    "file": "files.py",
+    "keywords": ["path traversal", "traversal", "filename", "../", "sanitiz"]
+  },
+  {
+    "category": "security",
+    "file": "config.py",
+    "keywords": ["secret", "hardcoded", "token", "credential", "api key"]
+  },
+  {
+    "category": "performance",
+    "file": "service.py",
+    "keywords": ["n+1", "loop", "query", "per order", "round trip"]
+  },
+  {
+    "category": "logic",
+    "file": "utils.py",
+    "keywords": ["off-by-one", "off by one", "offset", "pagination", "page"]
+  }
+]
