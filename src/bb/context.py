@@ -5,12 +5,13 @@ from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 from .artifacts import Artifact
+from .store import BoardView
 
 
 @dataclass
 class RunContext:
     run_id: str
-    store: Any
+    store: BoardView | None
     tracer: Any
     state: Any
     mcp: Any

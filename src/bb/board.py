@@ -14,7 +14,7 @@ from .errors import BBError
 from .ids import new_id
 from .mcp.manager import MCPManager, ServerConfig, default_server_configs, load_mcp_config
 from .orchestrator import AgentFailureRecord, AgentStats, Budget, BudgetUsage, Orchestrator, RunState
-from .store import resolve_store
+from .store import BoardView, resolve_store
 from .tracing import Tracer
 
 
@@ -283,7 +283,7 @@ class Board:
             state = RunState(run_id=run_id)
         ctx = RunContext(
             run_id=run_id,
-            store=self.store,
+            store=BoardView(self.store, run_id, spec.subscribed_types),
             tracer=tracer,
             state=state,
             mcp=self._mcp,

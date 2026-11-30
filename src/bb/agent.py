@@ -29,6 +29,14 @@ class AgentSpec:
     def __post_init__(self) -> None:
         self.semaphore = asyncio.Semaphore(max(1, self.max_concurrency))
 
+    @property
+    def subscribed_types(self) -> set[str]:
+        """All artifact types this agent subscribes to (the read scope)."""
+        types: set[str] = set()
+        for sub in self.subscriptions:
+            types.update(sub.type_counts)
+        return types
+
 
 class AgentBuilder:
     def __init__(self, name: str):

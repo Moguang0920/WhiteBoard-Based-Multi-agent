@@ -11,7 +11,7 @@ from .artifacts import AgentFailed, Artifact, make_artifact
 from .context import RunContext
 from .errors import BudgetExceeded, EngineContractError
 from .scheduler import Scheduler, Task
-from .store import ConsumptionRecord
+from .store import BoardView, ConsumptionRecord
 
 log = logging.getLogger("bb.orchestrator")
 
@@ -291,11 +291,12 @@ class Orchestrator:
     async def _evaluate_with_retries(self, task: Task) -> list:
         last_error: Exception | None = None
         attempts = task.agent.max_retries + 1
+        view = BoardView(self.store, self.state.run_id, task.agent.subscribed_types)
         for attempt in range(attempts):
             try:
                 ctx = RunContext(
                     run_id=self.state.run_id,
-                    store=self.store,
+                    store=view,
                     tracer=self.tracer,
                     state=self.state,
                     mcp=self.mcp,
