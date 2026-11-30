@@ -39,7 +39,17 @@ def openai_tool_definition(spec: ToolSpec) -> dict[str, Any]:
     }
 
 
-def validate_tool_args(spec: ToolSpec, raw: str | dict[str, Any]) -> BaseModel | dict[str, Any]:
+def validate_tool_args(
+    spec: ToolSpec, raw: str | dict[str, Any] | BaseModel
+) -> BaseModel | dict[str, Any]:
+    """Normalize and validate tool arguments against the tool's input contract.
+
+    Accepts three shapes: a JSON string, a dict, or an already-instantiated
+    Pydantic model. When `spec.input` is declared, the result is always a
+    validated instance of that model (or a `ToolContractError`). This is the
+    single validation function shared by both the LLM tool path and the
+    `MCPToolEngine` path (see P0-2).
+    """
     if spec.input is None:
         if isinstance(raw, str):
             try:
@@ -47,15 +57,17 @@ def validate_tool_args(spec: ToolSpec, raw: str | dict[str, Any]) -> BaseModel |
             except json.JSONDecodeError as exc:
                 raise ToolContractError(f"{spec.name}: arguments are not valid JSON: {exc}") from exc
         return raw
-    if isinstance(raw, str):
+    if isinstance(raw, spec.input):
+        return raw
+    if isinstance(raw, BaseModel):
+        raw = raw.model_dump()
+    elif isinstance(raw, str):
         try:
-            data = json.loads(raw)
+            raw = json.loads(raw)
         except json.JSONDecodeError as exc:
             raise ToolContractError(f"{spec.name}: arguments are not valid JSON: {exc}") from exc
-    else:
-        data = raw
     try:
-        return spec.input.model_validate(data)
+        return spec.input.model_validate(raw)
     except Exception as exc:
         raise ToolContractError(f"{spec.name}: arguments violate {spec.input.__name__}: {exc}") from exc
 

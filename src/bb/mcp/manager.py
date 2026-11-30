@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from ..errors import MCPToolError, ToolContractError, ToolNotAllowed
-from ..mcp.spec import ToolSpec, validate_tool_result
+from ..mcp.spec import ToolSpec, validate_tool_args, validate_tool_result
 
 log = logging.getLogger("bb.mcp")
 
@@ -133,6 +133,9 @@ class MCPManager:
         if session is None:
             detail = self.startup_errors.get(spec.server, "server is not connected")
             raise MCPToolError(f"MCP server {spec.server!r} unavailable: {detail}")
+        # P0-2: enforce the input contract here, so both the LLM tool path and
+        # the MCPToolEngine path pass through the same validation function.
+        args = validate_tool_args(spec, args)
         semaphore = self._semaphores[spec.server]
         timeout = self._timeouts[spec.server]
         arguments = args.model_dump(mode="json") if hasattr(args, "model_dump") else dict(args)
