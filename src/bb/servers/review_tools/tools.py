@@ -50,30 +50,19 @@ def git_diff(repo: str, base: str = "HEAD~1", head: str = "HEAD", max_chars: int
         "PAGER": "cat",
         "GIT_OPTIONAL_LOCKS": "0",
     }
-    code, out, err = _run(
-        [
-            "git",
-            "--no-pager",
-            "-C",
-            str(repo_path),
-            "diff",
-            "--no-color",
-            "--find-renames",
-            base,
-            head,
-        ],
-        timeout=30,
-        env=git_env,
-    )
+    # An empty head means "working tree", i.e. review uncommitted changes.
+    diff_cmd = ["git", "--no-pager", "-C", str(repo_path), "diff", "--no-color", "--find-renames", base]
+    if head:
+        diff_cmd.append(head)
+    code, out, err = _run(diff_cmd, timeout=30, env=git_env)
     if code != 0:
         return GitDiffResult(patch="", files=[], error=(err or out).strip()[:500]).model_dump()
     truncated = len(out) > max_chars
     patch = out[:max_chars]
-    code2, out2, _ = _run(
-        ["git", "--no-pager", "-C", str(repo_path), "diff", "--name-only", base, head],
-        timeout=30,
-        env=git_env,
-    )
+    name_cmd = ["git", "--no-pager", "-C", str(repo_path), "diff", "--name-only", base]
+    if head:
+        name_cmd.append(head)
+    code2, out2, _ = _run(name_cmd, timeout=30, env=git_env)
     files = [line.strip() for line in out2.splitlines() if line.strip()] if code2 == 0 else []
     return GitDiffResult(patch=patch, files=files, truncated=truncated).model_dump()
 

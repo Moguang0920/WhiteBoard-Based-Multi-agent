@@ -70,6 +70,12 @@ def _add_review_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--repo", default="demo/repo", help="path to the git repository")
     parser.add_argument("--base", default="HEAD~1", help="base git ref")
     parser.add_argument("--head", default="HEAD", help="head git ref")
+    parser.add_argument(
+        "--worktree",
+        action="store_true",
+        help="review uncommitted changes: git diff <base> against the working tree "
+        "(new files must be `git add`ed first)",
+    )
     parser.add_argument("--model", default=None, help="LiteLLM model, default ollama/gemma4:12b")
     parser.add_argument("--store", default="sqlite://.bb/blackboard.db", help="memory:// or sqlite://path")
     parser.add_argument("--mcp-config", default=None, help="TOML file with [mcp.servers.<id>] entries")
@@ -119,7 +125,7 @@ def _cmd_run(args) -> int:
             run_review(
                 args.repo,
                 args.base,
-                args.head,
+                "" if args.worktree else args.head,
                 model=args.model,
                 store=args.store,
                 mcp_config=args.mcp_config,
