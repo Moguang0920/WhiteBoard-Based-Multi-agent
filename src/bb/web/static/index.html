@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bb · 代码审查控制台</title>
+<style>
+  :root{
+    --bg:#0a0e14; --panel:#111823; --panel2:#0e141d; --line:#1e2937;
+    --text:#e6edf3; --muted:#8b9bb0; --accent:#38bdf8;
+    --ok:#22c55e; --warn:#f59e0b; --bad:#ef4444; --low:#64748b;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; color:var(--text); min-height:100vh;
+    background:
+      radial-gradient(1100px 520px at 12% -12%, #123047 0%, transparent 60%),
+      radial-gradient(900px 420px at 100% 0%, #1b1440 0%, transparent 55%),
+      var(--bg);
+    font:14px/1.65 ui-sans-serif,system-ui,"Segoe UI","Microsoft YaHei",sans-serif;
+  }
+  header{
+    display:flex; align-items:center; gap:14px;
+    padding:18px 26px; border-bottom:1px solid var(--line);
+    background:rgba(10,14,20,.7); backdrop-filter:blur(10px);
+    position:sticky; top:0; z-index:10;
+  }
+  .brand{
+    width:34px; height:34px; border-radius:10px; display:grid; place-items:center;
+    background:linear-gradient(135deg,#38bdf8,#6366f1); color:#04121f;
+    font-weight:800; font-size:14px; letter-spacing:-.5px;
+  }
+  .title{font-size:15px; font-weight:600}
+  .sub{color:var(--muted); font-size:12px}
+  .spacer{flex:1}
+  .model{
+    font-size:12px; color:var(--muted); border:1px solid var(--line);
+    padding:5px 10px; border-radius:999px; background:var(--panel2);
+    max-width:46vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  main{
+    display:grid; grid-template-columns:340px minmax(0,1fr); gap:18px;
+    padding:18px 26px 40px; max-width:1500px; margin:0 auto;
+  }
+  @media (max-width:900px){ main{grid-template-columns:1fr} }
+  .panel{
+    background:linear-gradient(180deg,rgba(255,255,255,.02),transparent), var(--panel);
+    border:1px solid var(--line); border-radius:16px; padding:18px;
+  }
+  .form{position:sticky; top:88px; align-self:start; display:flex; flex-direction:column; gap:12px}
+  label{display:flex; flex-direction:column; gap:5px; font-size:12px; color:var(--muted)}
+  .row{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+  input[type=text],input[type=number]{
+    width:100%; padding:9px 11px; border-radius:9px; border:1px solid var(--line);
+    background:#0a121b; color:var(--text); font:inherit; font-size:13px; outline:none;
+  }
+  input:focus{border-color:#2f4a63; box-shadow:0 0 0 3px rgba(56,189,248,.12)}
+  .check{flex-direction:row; align-items:center; gap:8px; font-size:13px; color:var(--text); margin-top:-2px}
+  .check input{width:15px; height:15px; accent-color:var(--accent)}
+  button{
+    margin-top:4px; padding:11px 14px; border:0; border-radius:10px; cursor:pointer;
+    background:linear-gradient(135deg,#38bdf8,#6366f1); color:#04121f;
+    font:inherit; font-weight:700; letter-spacing:.2px;
+  }
+  button:disabled{opacity:.5; cursor:not-allowed}
+  .hint{font-size:12px; color:var(--muted); min-height:18px}
+  .result{min-height:420px; display:flex; flex-direction:column; gap:16px}
+  .empty{color:var(--muted); display:grid; place-items:center; height:100%; text-align:center; line-height:2}
+  .spinner{
+    width:22px; height:22px; border-radius:50%;
+    border:2px solid #24364a; border-top-color:var(--accent);
+    animation:spin .8s linear infinite;
+  }
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .running{display:flex; align-items:center; gap:12px; color:var(--muted)}
+  .badge{
+    display:inline-flex; align-items:center; gap:8px;
+    padding:7px 14px; border-radius:999px; font-weight:700; font-size:13px;
+    border:1px solid transparent;
+  }
+  .badge.ok{color:#bbf7d0; background:rgba(34,197,94,.12); border-color:rgba(34,197,94,.35)}
+  .badge.warn{color:#fde68a; background:rgba(245,158,11,.12); border-color:rgba(245,158,11,.35)}
+  .badge.bad{color:#fecaca; background:rgba(239,68,68,.12); border-color:rgba(239,68,68,.35)}
+  .badge.neutral{color:var(--muted); background:rgba(148,163,184,.1); border-color:var(--line)}
+  .summary{color:#cbd5e1; line-height:1.8}
+  .stats{display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:10px}
+  .stat{background:var(--panel2); border:1px solid var(--line); border-radius:11px; padding:10px 12px}
+  .stat b{display:block; font-size:19px; color:var(--text); font-variant-numeric:tabular-nums}
+  .stat span{font-size:11px; color:var(--muted)}
+  .section-title{font-size:12px; color:var(--muted); letter-spacing:.6px; text-transform:uppercase; margin:4px 0 -6px}
+  .findings{display:flex; flex-direction:column; gap:10px}
+  .finding{
+    border:1px solid var(--line); border-left:3px solid var(--low);
+    border-radius:11px; padding:12px 14px; background:var(--panel2);
+  }
+  .finding.critical{border-left-color:var(--bad)}
+  .finding.high{border-left-color:var(--warn)}
+  .finding.medium{border-left-color:var(--accent)}
+  .finding.low,.finding.info{border-left-color:var(--low)}
+  .fhead{display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:11px; color:var(--muted)}
+  .tag{padding:2px 8px; border-radius:999px; font-weight:700; text-transform:uppercase; letter-spacing:.4px}
+  .tag.critical{color:#fecaca; background:rgba(239,68,68,.16)}
+  .tag.high{color:#fde68a; background:rgba(245,158,11,.16)}
+  .tag.medium{color:#bae6fd; background:rgba(56,189,248,.14)}
+  .tag.low,.tag.info{color:#cbd5e1; background:rgba(100,116,139,.18)}
+  .loc{font-family:ui-monospace,Consolas,monospace; color:#93c5fd}
+  .finding h4{margin:7px 0 4px; font-size:14px}
+  .finding p{margin:0; color:#b9c6d6; font-size:13px}
+  .finding .fix{margin-top:7px; color:#a7f3d0; font-size:12.5px}
+  .agents{display:flex; flex-wrap:wrap; gap:8px}
+  .chip{
+    font-size:11.5px; padding:5px 10px; border-radius:8px;
+    border:1px solid var(--line); background:var(--panel2); color:var(--muted);
+  }
+  .chip b{color:var(--text); font-weight:600}
+  details{border:1px solid var(--line); border-radius:11px; background:var(--panel2); padding:10px 14px}
+  summary{cursor:pointer; color:var(--muted); font-size:12.5px}
+  pre{
+    margin:12px 0 0; max-height:420px; overflow:auto; white-space:pre-wrap; word-break:break-word;
+    font:12px/1.65 ui-monospace,Consolas,"Cascadia Code",monospace; color:#c7d2e0;
+  }
+  .err{color:#fecaca; background:rgba(239,68,68,.1); border:1px solid rgba(239,68,68,.3);
+       border-radius:10px; padding:10px 12px; font-size:13px}
+  a{color:var(--accent)}
+  .path{font-family:ui-monospace,Consolas,monospace; font-size:12px; color:var(--muted); word-break:break-all}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">bb</div>
+  <div>
+    <div class="title">代码审查控制台</div>
+    <div class="sub">黑板多 Agent · 本地运行</div>
+  </div>
+  <div class="spacer"></div>
+  <div class="model" id="model">加载配置…</div>
+</header>
+
+<main>
+  <section class="panel form">
+    <label>仓库路径
+      <input type="text" id="repo" value="." placeholder="D:\your\repo">
+    </label>
+    <div class="row">
+      <label>base
+        <input type="text" id="base" value="HEAD~1" placeholder="origin/main">
+      </label>
+      <label>head
+        <input type="text" id="head" value="HEAD" placeholder="HEAD">
+      </label>
+    </div>
+    <label class="check">
+      <input type="checkbox" id="worktree"> 审查未提交改动（git diff base）
+    </label>
+    <label>超时（秒）
+      <input type="number" id="timeout" value="300" min="10" max="3600">
+    </label>
+    <button id="run">开始审查</button>
+    <div class="hint" id="hint">新文件需要先 git add，git diff 才看得见</div>
+  </section>
+
+  <section class="panel result">
+    <div class="empty" id="empty">
+      填写左侧参数后点击「开始审查」<br>
+      <span style="font-size:12px">默认审查仓库最近一次提交</span>
+    </div>
+
+    <div class="running" id="running" hidden>
+      <div class="spinner"></div>
+      <div>
+        <div id="runState">启动中…</div>
+        <div class="sub" id="runMeta"></div>
+      </div>
+    </div>
+
+    <div id="done" hidden></div>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+
+const VERDICT = {
+  request_changes: {cls: 'bad', label: '需要修改'},
+  comment: {cls: 'warn', label: '有待讨论'},
+  approve: {cls: 'ok', label: '可以合并'},
+};
+const SEVERITY_ORDER = {critical: 0, high: 1, medium: 2, low: 3, info: 4};
+const CATEGORY_LABEL = {security: '安全', performance: '性能', logic: '逻辑', lint: '规范', other: '其他'};
+
+function esc(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[c]));
+}
+
+async function loadConfig() {
+  try {
+    const res = await fetch('/api/config');
+    const cfg = await res.json();
+    const key = cfg.has_key ? '' : ' · 未配置密钥';
+    $('model').textContent = `${cfg.model}${key}`;
+    $('model').title = `${cfg.provider} · ${cfg.api_base || '默认地址'}`;
+  } catch {
+    $('model').textContent = '配置读取失败';
+  }
+}
+
+function setBusy(busy) {
+  $('run').disabled = busy;
+  $('run').textContent = busy ? '审查中…' : '开始审查';
+}
+
+async function startReview() {
+  const body = {
+    repo: $('repo').value.trim() || '.',
+    base: $('base').value.trim() || 'HEAD~1',
+    head: $('head').value.trim() || 'HEAD',
+    worktree: $('worktree').checked,
+    timeout: Number($('timeout').value) || 300,
+  };
+  setBusy(true);
+  $('empty').hidden = true;
+  $('done').hidden = true;
+  $('running').hidden = false;
+  $('runState').textContent = '启动中…';
+  $('runMeta').textContent = `${body.repo}  ${body.worktree ? body.base + '..工作区' : body.base + '..' + body.head}`;
+
+  try {
+    const res = await fetch('/api/review', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) {
+      const payload = await res.json().catch(() => ({}));
+      throw new Error(payload.detail || res.statusText);
+    }
+    const {job_id} = await res.json();
+    poll(job_id);
+  } catch (err) {
+    $('running').hidden = true;
+    $('empty').hidden = false;
+    $('empty').textContent = '启动失败：' + err.message;
+    setBusy(false);
+  }
+}
+
+async function poll(jobId) {
+  try {
+    const res = await fetch(`/api/review/${jobId}`);
+    if (!res.ok) throw new Error('状态查询失败');
+    const data = await res.json();
+    if (data.status === 'running') {
+      $('runState').textContent = '审查中…';
+      $('runMeta').textContent = `已运行 ${data.elapsed_s.toFixed(0)}s · 7 个 agent 正在协作`;
+      setTimeout(() => poll(jobId), 800);
+      return;
+    }
+    render(data);
+    setBusy(false);
+  } catch (err) {
+    $('runState').textContent = '连接中断，重试中…';
+    setTimeout(() => poll(jobId), 1500);
+  }
+}
+
+function render(data) {
+  $('running').hidden = true;
+  $('empty').hidden = true;
+  const done = $('done');
+  done.hidden = false;
+
+  if (data.status === 'failed') {
+    done.innerHTML = `
+      <div class="err"><b>审查失败</b><br>${esc(data.error || '未知错误')}</div>
+      <div class="path" style="margin-top:10px">${esc(data.repo)}</div>`;
+    return;
+  }
+
+  const review = data.review || {};
+  const run = data.run || {};
+  const verdict = VERDICT[review.verdict] || {cls: 'neutral', label: review.verdict || '无结论'};
+  const findings = (review.findings || []).slice()
+    .sort((a, b) => (SEVERITY_ORDER[a.severity] ?? 9) - (SEVERITY_ORDER[b.severity] ?? 9));
+  const stats = review.stats || {};
+
+  const findingsHtml = findings.length
+    ? findings.map((f) => `
+        <article class="finding ${esc(f.severity)}">
+          <div class="fhead">
+            <span class="tag ${esc(f.severity)}">${esc(f.severity)}</span>
+            <span>${esc(CATEGORY_LABEL[f.category] || f.category)}</span>
+            <span class="loc">${esc(f.file)}:${esc(f.line_start)}${f.line_end && f.line_end !== f.line_start ? '-' + esc(f.line_end) : ''}</span>
+            <span>置信度 ${Number(f.confidence ?? 0).toFixed(2)}</span>
+          </div>
+          <h4>${esc(f.title)}</h4>
+          <p>${esc(f.rationale)}</p>
+          ${f.suggestion ? `<p class="fix">建议：${esc(f.suggestion)}</p>` : ''}
+        </article>`).join('')
+    : '<div class="empty" style="height:120px">没有发现问题</div>';
+
+  const agentsHtml = Object.entries(data.agents || {}).map(([name, a]) => `
+      <span class="chip"><b>${esc(name)}</b> ×${a.executions}${a.failures ? ` · 失败 ${a.failures}` : ''}${a.tokens ? ` · ${a.tokens} tok` : ''}</span>`).join('');
+
+  done.innerHTML = `
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+      <span class="badge ${verdict.cls}">${esc(verdict.label)}</span>
+      <span class="path">${esc(data.repo)}</span>
+    </div>
+    <p class="summary">${esc(review.summary || '')}</p>
+    <div class="stats">
+      <div class="stat"><b>${stats.files ?? 0}</b><span>审查文件</span></div>
+      <div class="stat"><b>${findings.length}</b><span>保留发现</span></div>
+      <div class="stat"><b>${stats.raw_llm ?? 0}</b><span>LLM 原始</span></div>
+      <div class="stat"><b>${stats.raw_static ?? 0}</b><span>静态原始</span></div>
+      <div class="stat"><b>${(run.tokens && run.tokens.total) ?? 0}</b><span>Tokens</span></div>
+      <div class="stat"><b>${(run.duration_s ?? 0).toFixed(1)}s</b><span>耗时</span></div>
+    </div>
+    <div class="section-title">发现（${findings.length}）</div>
+    <div class="findings">${findingsHtml}</div>
+    <div class="section-title">Agent 执行</div>
+    <div class="agents">${agentsHtml || '<span class="chip">无记录</span>'}</div>
+    ${data.report_path ? `<div class="path">报告：${esc(data.report_path)}</div>` : ''}
+    ${data.markdown ? `<details><summary>查看完整 Markdown 报告</summary><pre>${esc(data.markdown)}</pre></details>` : ''}
+  `;
+}
+
+$('run').addEventListener('click', startReview);
+$('worktree').addEventListener('change', (e) => {
+  $('head').disabled = e.target.checked;
+  $('hint').textContent = e.target.checked
+    ? '将审查 base 到工作区之间的改动（新文件需先 git add）'
+    : '新文件需要先 git add，git diff 才看得见';
+});
+loadConfig();
+</script>
+</body>
+</html>

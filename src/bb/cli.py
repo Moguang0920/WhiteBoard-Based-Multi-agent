@@ -51,6 +51,10 @@ def main(argv: list[str] | None = None) -> int:
     trace_p.add_argument("run_id", nargs="?", default="last")
     trace_p.add_argument("--trace-dir", default=".bb/traces")
 
+    web_p = sub.add_parser("web", help="start the local review console (browser UI)")
+    web_p.add_argument("--host", default="127.0.0.1")
+    web_p.add_argument("--port", type=int, default=8000)
+
     args = parser.parse_args(argv)
     if args.command == "run":
         return _cmd_run(args)
@@ -62,6 +66,8 @@ def main(argv: list[str] | None = None) -> int:
         return asyncio.run(_cmd_mcp(args))
     if args.command == "trace":
         return _cmd_trace(args)
+    if args.command == "web":
+        return _cmd_web(args)
     parser.error(f"unknown command {args.command!r}")
     return 2
 
@@ -335,6 +341,15 @@ def _cmd_trace(args) -> int:
     spans = read_trace(path)
     print(render_trace(spans))
     print(f"\n{len(spans)} spans, file: {path}")
+    return 0
+
+
+def _cmd_web(args) -> int:
+    import uvicorn
+
+    print(f"bb review console: http://{args.host}:{args.port}")
+    print("press Ctrl+C to stop")
+    uvicorn.run("bb.web.app:app", host=args.host, port=args.port, log_level="warning")
     return 0
 
 

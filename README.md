@@ -124,6 +124,18 @@ BB_API_KEY=sk-xxxx
 
 `bb bench` 用 `demo/expected.json` 计算召回率（默认要求 ≥ 0.6，否则退出码 1）。
 
+## 可视化控制台
+
+```bash
+uv run bb web --port 8000
+```
+
+浏览器打开 http://127.0.0.1:8000 ：填写仓库路径与 base/head，点「开始审查」，即可看到
+实时状态、verdict、按严重度排序的 findings、agent 执行统计与完整 Markdown 报告。
+勾选「审查未提交改动」等价于命令行 `--worktree`。
+
+控制台只监听 127.0.0.1，任务状态存在内存里，一次只跑一个审查（并发请求返回 409）。
+
 ## 命令
 
 ```bash
@@ -132,6 +144,7 @@ uv run bb bench  --repo <path> --expected demo/expected.json [--min-recall 0.6]
 uv run bb agents
 uv run bb mcp    [--allow-write] [--mcp-config bb.toml]
 uv run bb trace  [run_id|last] [--trace-dir .bb/traces]
+uv run bb web    [--host 127.0.0.1] [--port 8000]
 ```
 
 `--mcp-config` 指向 TOML：
