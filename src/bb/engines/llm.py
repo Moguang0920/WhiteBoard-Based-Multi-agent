@@ -291,8 +291,10 @@ def render_artifacts(artifacts, max_chars: int) -> str:
     used = 0
     for a in artifacts:
         payload = a.payload.model_dump_json()
-        if len(payload) > 6000:
-            payload = payload[:6000] + "...[truncated]"
+        # Cap a single artifact at the whole budget, not a fixed 6000 chars:
+        # real diffs are often larger and were being silently truncated to a quarter.
+        if len(payload) > max_chars:
+            payload = payload[:max_chars] + "...[truncated]"
         block = (
             f'<artifact id="{a.id}" type="{a.type}" produced_by="{a.produced_by}">\n{payload}\n</artifact>'
         )

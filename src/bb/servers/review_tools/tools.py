@@ -83,7 +83,9 @@ def ruff_check(paths: list[str]) -> dict:
     """Run ruff (if installed) and return structured lint findings."""
     ruff = shutil.which("ruff")
     if not ruff:
-        return RuffResult(installed=False, error="ruff is not installed in the MCP server environment").model_dump()
+        return RuffResult(
+            installed=False, error="ruff is not installed in the MCP server environment"
+        ).model_dump()
     existing = [p for p in paths if Path(p).exists()]
     if not existing:
         return RuffResult(installed=True, findings=[]).model_dump()
@@ -117,11 +119,14 @@ def bandit_scan(paths: list[str]) -> dict:
     """Run bandit (if installed) and return structured security findings."""
     bandit = shutil.which("bandit")
     if not bandit:
-        return BanditResult(installed=False, error="bandit is not installed in the MCP server environment").model_dump()
+        return BanditResult(
+            installed=False, error="bandit is not installed in the MCP server environment"
+        ).model_dump()
     existing = [p for p in paths if Path(p).exists()]
     if not existing:
         return BanditResult(installed=True, findings=[]).model_dump()
-    code, out, err = _run([bandit, "-q", "-f", "json", *existing], timeout=90)
+    # B101 (assert_used) is noise for test suites and buries real findings.
+    code, out, err = _run([bandit, "-q", "-f", "json", "-s", "B101", *existing], timeout=90)
     if code not in (0, 1):
         return BanditResult(installed=True, error=(err or out).strip()[:500]).model_dump()
     try:

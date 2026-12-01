@@ -90,9 +90,7 @@ def _diff_finalize(results, inputs, ctx) -> list[ChangeSet]:
     request = inputs[0].payload
     result = results[0]
     assert isinstance(result, GitDiffResult)
-    changeset = parse_unified_diff(
-        result.patch, repo=request.repo, base=request.base, head=request.head
-    )
+    changeset = parse_unified_diff(result.patch, repo=request.repo, base=request.base, head=request.head)
     if result.error:
         changeset.error = result.error
     if result.truncated:
@@ -102,7 +100,13 @@ def _diff_finalize(results, inputs, ctx) -> list[ChangeSet]:
 
 def _scan_paths(inputs) -> list[str]:
     changeset = inputs[0].payload
-    paths = [str(Path(changeset.repo) / f.path) for f in changeset.files[:20] if f.path]
+    # ruff/bandit only understand Python; passing .md/.toml/.gitignore yields
+    # dozens of bogus "invalid-syntax" findings on real repositories.
+    paths = [
+        str(Path(changeset.repo) / f.path)
+        for f in changeset.files[:20]
+        if f.path and Path(f.path).suffix == ".py"
+    ]
     return paths
 
 
@@ -149,9 +153,7 @@ def _scan_finalize(results, inputs, ctx) -> list[ScanResults]:
             )
             for f in result.findings
         ]
-        scans.append(
-            ScanResult(tool=tool, installed=result.installed, error=result.error, findings=findings)
-        )
+        scans.append(ScanResult(tool=tool, installed=result.installed, error=result.error, findings=findings))
     return [ScanResults(scans=scans)]
 
 
@@ -191,15 +193,21 @@ def build_board(
 
     board.agent("security_auditor").description(SECURITY_DESCRIPTION).consumes(ChangeSet).publishes(
         SecurityFindings
-    ).engine(LLMEngine(max_tokens=2500, context_chars=18000, thinking=False)).max_concurrency(1).max_retries(2)
+    ).engine(LLMEngine(max_tokens=2500, context_chars=60000, thinking=False)).max_concurrency(1).max_retries(
+        2
+    )
 
     board.agent("perf_auditor").description(PERF_DESCRIPTION).consumes(ChangeSet).publishes(
         PerfFindings
-    ).engine(LLMEngine(max_tokens=2500, context_chars=18000, thinking=False)).max_concurrency(1).max_retries(2)
+    ).engine(LLMEngine(max_tokens=2500, context_chars=60000, thinking=False)).max_concurrency(1).max_retries(
+        2
+    )
 
     board.agent("logic_auditor").description(LOGIC_DESCRIPTION).consumes(ChangeSet).publishes(
         LogicFindings
-    ).engine(LLMEngine(max_tokens=2500, context_chars=18000, thinking=False)).max_concurrency(1).max_retries(2)
+    ).engine(LLMEngine(max_tokens=2500, context_chars=60000, thinking=False)).max_concurrency(1).max_retries(
+        2
+    )
 
     board.agent("synthesizer").description(
         "Deterministically merge all findings, validate file references, and decide a verdict."
@@ -207,9 +215,9 @@ def build_board(
         ReviewReport
     ).engine(SynthesisEngine()).max_concurrency(1)
 
-    board.agent("reporter").description(
-        "Render the final Markdown report and publish its path."
-    ).consumes(ReviewReport).publishes(ReportWritten).engine(CallableEngine(write_report)).max_concurrency(1)
+    board.agent("reporter").description("Render the final Markdown report and publish its path.").consumes(
+        ReviewReport
+    ).publishes(ReportWritten).engine(CallableEngine(write_report)).max_concurrency(1)
 
     return board
 
@@ -248,19 +256,13 @@ async def run_review(
         allow_write_tools=allow_write_tools,
     )
     async with board:
-        run = await board.run(
-            [ReviewRequest(repo=resolved_repo, base=base, head=head)], timeout=timeout
-        )
+        run = await board.run([ReviewRequest(repo=resolved_repo, base=base, head=head)], timeout=timeout)
         reviews = [
             a.payload
-            for a in await board.store.query(
-                run_id=run.run_id, types={type_name_of(ReviewReport)}, limit=10
-            )
+            for a in await board.store.query(run_id=run.run_id, types={type_name_of(ReviewReport)}, limit=10)
         ]
         written = [
             a.payload
-            for a in await board.store.query(
-                run_id=run.run_id, types={type_name_of(ReportWritten)}, limit=10
-            )
+            for a in await board.store.query(run_id=run.run_id, types={type_name_of(ReportWritten)}, limit=10)
         ]
     return ReviewOutcome(report=run, reviews=reviews, written=written)
