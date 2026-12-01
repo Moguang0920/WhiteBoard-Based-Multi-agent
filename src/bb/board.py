@@ -12,6 +12,7 @@ from .artifacts import Artifact, make_artifact, model_class, type_name_of
 from .context import RunContext
 from .errors import BBError
 from .ids import new_id
+from .llm_settings import DEFAULT_MODEL, bootstrap_env
 from .mcp.manager import MCPManager, ServerConfig, default_server_configs, load_mcp_config
 from .orchestrator import AgentFailureRecord, AgentStats, Budget, BudgetUsage, Orchestrator, RunState
 from .store import BoardView, resolve_store
@@ -56,8 +57,8 @@ class Board:
         reports_dir: str | Path = ".bb/reports",
         allow_write_tools: bool = False,
     ) -> None:
-        os.environ.setdefault("OLLAMA_API_BASE", "http://localhost:11434")
-        self.model = model or os.environ.get("BB_MODEL", "ollama/gemma4:12b")
+        bootstrap_env()
+        self.model = model or os.environ.get("BB_MODEL", DEFAULT_MODEL)
         self.store = resolve_store(store) if isinstance(store, str) else store
         self.mcp_config = mcp_config
         self.budget = budget or Budget()
@@ -206,9 +207,7 @@ class Board:
             active.orchestrator.start_pump()
             await active.orchestrator.wait_idle(timeout)
             state = active.state
-            max_agent_executions = max(
-                (stats.executions for stats in state.agent_stats.values()), default=0
-            )
+            max_agent_executions = max((stats.executions for stats in state.agent_stats.values()), default=0)
             elapsed = _elapsed(state)
             if state.status == "running":
                 overrun = _budget_overrun(state, self.budget, elapsed, max_agent_executions)
@@ -355,9 +354,7 @@ def _elapsed(state: RunState) -> float:
     return time.monotonic() - state.started
 
 
-def _budget_overrun(
-    state: RunState, budget: Budget, elapsed: float, max_agent_executions: int
-) -> str | None:
+def _budget_overrun(state: RunState, budget: Budget, elapsed: float, max_agent_executions: int) -> str | None:
     checks = (
         (state.steps > budget.max_steps, f"max_steps={budget.max_steps} exceeded (used {state.steps})"),
         (

@@ -14,6 +14,7 @@ from litellm import acompletion
 from pydantic import BaseModel, ValidationError
 
 from ..errors import BBError, EngineContractError
+from ..llm_settings import resolve_settings
 from ..mcp.spec import ToolSpec, openai_tool_definition, validate_tool_args
 
 litellm.suppress_debug_info = True
@@ -80,7 +81,9 @@ class LLMEngine:
                             ),
                         }
                     )
-        raise EngineContractError(f"agent {agent.name!r}: invalid output after {attempts} attempts: {last_error}")
+        raise EngineContractError(
+            f"agent {agent.name!r}: invalid output after {attempts} attempts: {last_error}"
+        )
 
     def _build_messages(self, agent, output_cls: type[BaseModel], artifacts) -> list[dict[str, Any]]:
         schema = json.dumps(output_cls.model_json_schema(), ensure_ascii=False)
@@ -122,7 +125,8 @@ class LLMEngine:
         raise EngineContractError(f"agent {agent.name!r}: tool loop budget exceeded")
 
     async def _call_model(self, ctx, messages: list[dict], tools):
-        model_name = self.model or ctx.default_model
+        settings = resolve_settings(ctx.default_model, model=self.model)
+        model_name = settings.model
         kwargs: dict[str, Any] = {
             "model": model_name,
             "messages": messages,
@@ -130,6 +134,16 @@ class LLMEngine:
             "max_tokens": self.max_tokens,
             "timeout": self.request_timeout,
         }
+        # Any OpenAI-compatible endpoint works by setting these two.
+        if settings.api_base:
+            kwargs["api_base"] = settings.api_base
+        if settings.api_key:
+            kwargs["api_key"] = settings.api_key
+        if settings.extra_body:
+            # Provider-specific switches, e.g. {"think": false} for Ollama's /v1.
+            kwargs["extra_body"] = dict(settings.extra_body)
+        if log.isEnabledFor(logging.DEBUG):
+            log.debug("llm request: %s", settings.redacted())
         if self.thinking is False and model_name.startswith("ollama"):
             # LiteLLM maps reasoning_effort="none" to Ollama's think=false.
             # Thinking models otherwise spend the whole max_tokens budget on hidden reasoning.
@@ -172,7 +186,9 @@ class LLMEngine:
                 cost_usd=round(cost, 6),
             )
 
-    async def _execute_tool_call(self, ctx, call, tool_map: dict[str, ToolSpec], messages: list[dict]) -> None:
+    async def _execute_tool_call(
+        self, ctx, call, tool_map: dict[str, ToolSpec], messages: list[dict]
+    ) -> None:
         name = call.function.name
         spec = tool_map.get(name)
         tool_call_id = getattr(call, "id", name)
@@ -202,7 +218,9 @@ class LLMEngine:
             return
         if ctx.mcp is None:
             ctx.state.add_tool_error(ctx.agent_name)
-            messages.append({"role": "tool", "tool_call_id": tool_call_id, "content": "No MCP manager is running."})
+            messages.append(
+                {"role": "tool", "tool_call_id": tool_call_id, "content": "No MCP manager is running."}
+            )
             return
         try:
             result = await ctx.mcp.call(spec, args, tracer=ctx.tracer)
@@ -222,8 +240,7 @@ class LLMEngine:
                     "tool_call_id": tool_call_id,
                     "name": name,
                     "content": (
-                        f"Tool error ({type(exc).__name__}): {exc}. "
-                        "Continue without it or adjust the call."
+                        f"Tool error ({type(exc).__name__}): {exc}. Continue without it or adjust the call."
                     ),
                 }
             )
@@ -276,7 +293,9 @@ def render_artifacts(artifacts, max_chars: int) -> str:
         payload = a.payload.model_dump_json()
         if len(payload) > 6000:
             payload = payload[:6000] + "...[truncated]"
-        block = f'<artifact id="{a.id}" type="{a.type}" produced_by="{a.produced_by}">\n{payload}\n</artifact>'
+        block = (
+            f'<artifact id="{a.id}" type="{a.type}" produced_by="{a.produced_by}">\n{payload}\n</artifact>'
+        )
         if used + len(block) + 2 > max_chars:
             blocks.append("[...more artifacts omitted due to context budget...]")
             break

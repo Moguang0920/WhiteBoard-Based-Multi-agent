@@ -10,6 +10,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from .artifacts import type_name_of
+from .llm_settings import bootstrap_env
 
 
 def _configure_stdio() -> None:
@@ -24,6 +25,7 @@ def _configure_stdio() -> None:
 
 def main(argv: list[str] | None = None) -> int:
     _configure_stdio()
+    bootstrap_env()
     parser = argparse.ArgumentParser(prog="bb", description="Blackboard multi-agent framework")
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -211,8 +213,7 @@ def _print_outcome(outcome) -> None:
     print(f"summary: {review.summary}")
     for finding in review.findings:
         print(
-            f"  - [{finding.severity}] {finding.category} {finding.file}:{finding.line_start} "
-            f"{finding.title}"
+            f"  - [{finding.severity}] {finding.category} {finding.file}:{finding.line_start} {finding.title}"
         )
     if outcome.written:
         print(f"report: {outcome.written[-1].path}")
@@ -266,9 +267,9 @@ def _cmd_bench(args) -> int:
             break
         if hit is not None:
             matched += 1
-            print(f"  HIT  {category:12s} {item.get('file',''):15s} -> {hit.title}")
+            print(f"  HIT  {category:12s} {item.get('file', ''):15s} -> {hit.title}")
         else:
-            print(f"  MISS {category:12s} {item.get('file','')}")
+            print(f"  MISS {category:12s} {item.get('file', '')}")
     recall = matched / len(expected) if expected else 1.0
     print(f"recall: {matched}/{len(expected)} = {recall:.2f} (min {args.min_recall:.2f})")
     return 0 if recall >= args.min_recall else 1
@@ -282,9 +283,7 @@ def _cmd_agents(args) -> int:
     print(f"{'agent':18s} {'engine':16s} {'consumes':48s} publishes")
     for spec in specs:
         consumes = ", ".join(
-            f"{t} x{n}" if n > 1 else t
-            for sub in spec.subscriptions
-            for t, n in sub.type_counts.items()
+            f"{t} x{n}" if n > 1 else t for sub in spec.subscriptions for t, n in sub.type_counts.items()
         )
         publishes = ", ".join(type_name_of(t) for t in spec.publish_types)
         extra = f" tools={[t.name for t in spec.tools]}" if spec.tools else ""

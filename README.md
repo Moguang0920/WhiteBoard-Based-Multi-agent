@@ -24,7 +24,33 @@ uv run bb trace last
 uv run bb bench --repo demo/repo --base demo-base --head demo-head --expected demo/expected.json
 ```
 
-需要换模型时：`--model ollama/qwen3:8b` 或设置 `BB_MODEL`。Ollama 地址用 `OLLAMA_API_BASE`。
+## 接入其他大模型
+
+模型、地址、密钥都走配置，不改代码。优先级从高到低：
+
+1. 命令行 `--model`
+2. `BB_MODEL` / `BB_API_BASE` / `BB_API_KEY`
+3. 厂商原生变量（`OPENAI_API_KEY`、`DEEPSEEK_API_KEY` 等）
+4. litellm 默认（`ollama/` → `http://localhost:11434`）
+
+配置文件放**项目根 `.env`** 或 **`.venv/bb.env`**（后者在虚拟环境内、不进仓库；`uv sync` 重建 `.venv` 后需重新放回）。完整示例见 `.env.example`。
+
+```toml
+# 本地 Ollama
+BB_MODEL=ollama/gemma4:12b
+OLLAMA_API_BASE=http://localhost:11434
+
+# 任意 OpenAI 兼容端点（DeepSeek / Moonshot / DashScope / vLLM / OneAPI / OpenRouter / 硅基流动）
+BB_MODEL=openai/Qwen/Qwen2.5-72B-Instruct
+BB_API_BASE=https://api.siliconflow.cn/v1
+BB_API_KEY=sk-xxxx
+
+# 有原生 provider 时可省略 base
+BB_MODEL=deepseek/deepseek-chat
+BB_API_KEY=sk-xxxx
+```
+
+换模型只改配置；`--model ollama/qwen3:8b` 仍可用，且优先级最高。
 
 审查应用默认给 Ollama 模型传 `reasoning_effort="none"`（即 `think=false`），避免 thinking 模型
 把 `max_tokens` 全部耗在隐藏推理上、导致正文为空。若使用非 Ollama 模型，该选项不会传递。

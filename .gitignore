@@ -13,6 +13,7 @@ uv_sync.log
 .pytest-tmp/
 
 # local-only files (not part of this repo)
+.env
 Flock*.md
 .workbuddy/
 fix-github-hosts.bat
